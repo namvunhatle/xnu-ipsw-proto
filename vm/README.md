@@ -27,7 +27,7 @@ kernel (tested: `7.0.0-56-generic`) under QEMU/KVM; the 6.8 kernel of the plain 
    ```
 
    After `vm/run-guest.sh` again: a checkout of xnulinux in the guest's `~/xnulinux`, and its
-   `scripts/vm-install-fki-service.sh`. Run that once more whenever the guest's kernel changes, and reboot the guest.
+   `LINUX_MEM=3G CARVE_BASE=0x100000000 scripts/vm-install-fki-service.sh`. Run that once more whenever the guest's kernel changes, and reboot the guest.
 4. The kernel collection: `scripts/apple-kc/link.sh KIT` of xnulinux, with `KIT` the unpacked `apple-kc-kit.tar.gz` of its release for
    this macOS, makes `KIT/kc-apple.bin`. Copy that to the guest as `/lib/firmware/xnu/kc-apple.bin`, `work/disk/trustcache.bin` as
    `/lib/firmware/xnu/trustcache-mac.bin`, and `work/disk/mac.conf` as `/var/tmp/mac.conf`.
@@ -40,11 +40,19 @@ kernel (tested: `7.0.0-56-generic`) under QEMU/KVM; the 6.8 kernel of the plain 
    GPU=off
    CPUS=6
    RAM_MB=7900
+   FB_DUMP=/dev/shm/xnu-fb.raw
+   XNU_ARGS="fb_dump_ms=16 fb_max_width=3024 fb_max_height=1964"
    ```
 
 For the GPU, start the guest with `GUEST_GPU=yes vm/run-guest.sh` and set `GPU=auto`. The host needs QEMU's
 `virtio-gpu-gl` and `egl-headless` modules, virglrenderer built with Venus (tested: 1.3.0) and a Vulkan driver.
 `vm/mac-sh.sh 'system_profiler SPDisplaysDataType'` and the log say which device Metal uses.
+
+The last two lines are for [viewer/](../viewer/README.md): the display 60 times a second, in memory, with room for modes up to
+that size (your screen's). Keep the guest from deleting it when you log out:
+`printf '[Login]\nRemoveIPC=no\n' | sudo tee /etc/systemd/logind.conf.d/xnulinux.conf` (make the directory first).
+
+`vm/mac-lean.sh on` switches off what applications do not need (`mac-lean.txt`); `off` brings it back.
 
 From the host, `vm/ssh.sh` runs a command in the guest, `vm/mac-sh.sh` one in macOS, `vm/mac-log.sh` shows the hosted
 kernel's log and `vm/mac-screenshot.sh` takes a picture of its display.

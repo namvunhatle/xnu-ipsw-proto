@@ -65,6 +65,20 @@ do not run Vulkan programs with the guest's own Mesa beside macOS.
 
 QEMU 11.1.3 crashes in `egl_cleanup` when it ends with `egl-headless`, after the guest is off. No damage seen.
 
+## Every program that uses the GPU aborts at once: the host is out of memory
+
+WindowServer, iconservicesagent and others aborted within seconds of each other in Venus's `vn_ring_submit_locked`, and macOS
+fell back to its login window. The host's renderer had logged `failed to look up object N of type 8` on `vkFreeMemory`: an
+earlier `vkAllocateMemory` had failed, which Venus does not tell the client, and the first use of that object ends the
+connection. The host had about 1 GB of its 32 GB available. The hosted system's GPU memory is the host's, not the guest's. The guest's
+own Linux had 7 GB and used 0.6, so it now gets 3 GB (`GUEST_MEM`, `LINUX_MEM`); the same steps then ran without an error.
+That memory was the cause is inferred from this, not seen directly.
+
+## The display dump disappears
+
+`FB_DUMP` in `/dev/shm` belongs to the guest's user, and systemd-logind deletes such files when that user's last session ends.
+`RemoveIPC=no` in the guest's `logind.conf` stops that.
+
 ## Formats
 
 - `OS` and the cryptexes in the IPSW are raw APFS containers once decrypted, with no partition table and no UDIF trailer.

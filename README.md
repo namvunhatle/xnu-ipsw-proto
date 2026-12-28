@@ -16,8 +16,9 @@ A proof of concept, tested on one machine (MacBook Pro, M1 Pro, Arch Linux ARM) 
 | | |
 |---|---|
 | Works | Boots to the desktop and logs in by itself; Finder, Calculator, TextEdit and Dia (a third-party Chromium browser) open windows; network (DHCP, DNS, HTTPS) |
-| GPU | Metal on the host's GPU through virtio-gpu Venus (`GUEST_GPU=yes`, [vm/README.md](vm/README.md)): the desktop draws right; games and heavy Metal use not tried |
-| Slow | After a boot, macOS's background work keeps its CPUs busy for minutes |
+| In a window | [viewer/](viewer/README.md): the hosted display in a window of the Linux desktop with keyboard and pointer, one command to start an application; no sound and no shared clipboard |
+| GPU | Metal on the host's GPU through virtio-gpu Venus (`GUEST_GPU=yes`, [vm/README.md](vm/README.md)): the desktop draws right but for thin stripes in small icons; games and heavy Metal use not tried |
+| Slow | After a boot, macOS's background work keeps its CPUs busy for minutes, unless it is switched off: `vm/mac-lean.sh on` left 202 of 479 processes |
 | Seen to fail | With a 6.8 guest kernel the guest's clock jumped and everything in it stopped ([findings](docs/findings.md)); use the 7.0 HWE kernel |
 | Not tested | Runs of more than a few minutes on the 7.0 kernel, sound, USB, other macOS releases |
 
@@ -47,7 +48,7 @@ well-known password (`xnu` / `xnulinux`). Do not put anything private in it.
 
 ## Requirements
 
-- An arm64 Linux host with KVM. The CPU must have pointer authentication. 24 GB of RAM or more (the guest takes 16 GB).
+- An arm64 Linux host with KVM. The CPU must have pointer authentication. 24 GB of RAM or more (the guest takes 11 GB, and macOS's GPU memory comes on top).
 - Free disk space: about 45 GB on a filesystem with reflinks (btrfs, XFS), about 80 GB without. (Estimates.)
 - git, Rust 1.90+, a C compiler, python3 (3.10+, with venv), `/dev/fuse`, a util-linux whose `unshare` has `--map-auto`,
   unprivileged user namespaces, and subordinate ids for your user (`/etc/subuid`, `/etc/subgid`).

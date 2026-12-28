@@ -6,7 +6,9 @@
 #                  are less than half as fast, and a hosted CPU that lands on one slows everything that waits for it)
 #   GUEST_GPU=yes  the host's GPU for the guest: virtio-gpu with Venus (QEMU's virtio-gpu-gl and egl-headless modules,
 #                  virglrenderer with Venus and a Vulkan driver on the host)
-# Its command line keeps the RAM above 7 GB for the hosted kernel (xnulinux's scripts/vm-install-fki-service.sh).
+#   GUEST_MEM=11G, LINUX_MEM=3G   all of the guest's memory, and Linux's part of it: the 8 GB above are the hosted kernel's.
+#                  In the guest, once: LINUX_MEM=3G CARVE_BASE=0x100000000 scripts/vm-install-fki-service.sh (xnulinux's).
+#                  The GPU memory of macOS's programs is the host's, on top of this: leave it some GB
 set -euo pipefail
 . "$(dirname "$0")/../scripts/common.sh"
 VM=${VM:-$WORK/vm}; MAC_IMG=${MAC_IMG:-$WORK/disk/mac.img}
@@ -21,15 +23,16 @@ if [ "${GUEST_GPU:-no}" = yes ]; then
   gpu=(-display "egl-headless,rendernode=${RENDER_NODE:-/dev/dri/renderD128}" -vga none -device virtio-gpu-gl-pci,blob=true,venus=true,hostmem=8G)
   ulimit -c 0	# QEMU 11.1 crashes in its EGL cleanup, after the guest is off: no core of 16 GB for that
 fi
+vsock=(); [ ! -w /dev/vhost-vsock ] || vsock=(-device "vhost-vsock-pci,guest-cid=${GUEST_CID:-77}")	# viewer/'s way to the host
 ${pin[@]+"${pin[@]}"} "${QEMU:-qemu-system-aarch64}" \
-  -machine virt,accel=kvm -cpu host -m 16G -smp "$GUEST_CPUS" \
+  -machine virt,accel=kvm -cpu host -m "${GUEST_MEM:-11G}" -smp "$GUEST_CPUS" \
   -kernel "$KERNEL" -initrd "$INITRD" \
-  -append "console=ttyAMA0 root=LABEL=cloudimg-rootfs rw mem=7G nokaslr log_buf_len=128M" \
+  -append "console=ttyAMA0 root=LABEL=cloudimg-rootfs rw mem=${LINUX_MEM:-3G} nokaslr log_buf_len=128M" \
   -drive file="$VM/root.qcow2",if=virtio,format=qcow2,discard=unmap \
   -drive file="$VM/seed.img",if=virtio,format=raw,readonly=on \
   -drive file="$MAC_IMG",if=virtio,format=raw \
   -netdev user,id=net0,hostfwd=tcp:127.0.0.1:"${SSH_PORT:-2222}"-:22 -device virtio-net-pci,netdev=net0 \
-  -serial "file:$VM/console.log" "${gpu[@]}" -monitor "unix:$VM/monitor.sock,server=on,wait=off" -daemonize -pidfile "$VM/qemu.pid" "$@"
+  -serial "file:$VM/console.log" "${gpu[@]}" ${vsock[@]+"${vsock[@]}"} -monitor "unix:$VM/monitor.sock,server=on,wait=off" -daemonize -pidfile "$VM/qemu.pid" "$@"
 [ "${PIN:-yes}" != no ] && [ "$GUEST_CPUS" -le ${#fast[@]} ] || exit 0
 for t in /proc/"$(cat "$VM/qemu.pid")"/task/*; do
   read -r name n < <(tr / ' ' < "$t/comm") || continue
