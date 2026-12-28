@@ -45,4 +45,4 @@ if pgrep -u "$UID" -f "^$WORK/viewer/xnu-view " > /dev/null; then
   command -v hyprctl > /dev/null && hyprctl dispatch focuswindow class:xnu-view > /dev/null || true
   exit
 fi
-exec "$ROOT/viewer/view.sh" --fullscreen
+exec "$ROOT/viewer/view.sh"

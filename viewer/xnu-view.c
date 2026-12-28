@@ -3,9 +3,9 @@
  * xnu-view: a window with the hosted macOS's display. The agent in the guest (xnu-view-agent.c) is the command given:
  *   xnu-view [--title T] [--fixed] [--fullscreen] [--vsock CID] -- ssh ... sudo xnu-view-agent PORT
  * --vsock: the guest's context id. The picture then comes over vsock, and "PORT" in the command becomes its port (else 0).
- * The display takes the window's size, at the screen's pixel density (--fixed: it keeps its own). While the window has the
- * keyboard, the desktop's shortcuts go to macOS too (Super is Command); Ctrl+Alt+G gives them back or takes them again.
- * Ctrl+Alt+F: full screen, or back in a window. macOS draws at 2x only when the window has room for it (about 1024x640 points).
+ * The display takes the window's size, at the screen's pixel density (--fixed: it keeps its own). The desktop keeps its
+ * shortcuts, unless Ctrl+Alt+G gives them to macOS (Super is Command); the same keys, or leaving the window, take them back.
+ * Ctrl+Alt+F: full screen, or back in a window. Ctrl+Alt+Q closes the window. macOS draws at 2x only when the window has room for it (about 1024x640 points).
  */
 #define _GNU_SOURCE
 #include <SDL3/SDL.h>
@@ -13,6 +13,8 @@
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <errno.h>
+#include <fcntl.h>
 #include <string.h>
 #include <poll.h>
 #include <sys/socket.h>
@@ -23,7 +25,7 @@
 
 #define MODE_DELAY 600		/* ms without another resize before the display follows */
 
-static int from, to;
+static int from, to; static bool to_socket;
 static SDL_Mutex *lock;
 static unsigned char *frame, *shown; static uint32_t fw, fh, sw, sh, y0, y1; static int fresh;
 static Uint32 wake, gone;
@@ -51,10 +53,31 @@ static const struct { SDL_Scancode s; uint16_t e; } keymap[] = {
 };
 static bool down[0x300];
 
+/* Never waits: a guest that has stopped must not stop this window, which may be the full screen and have the keyboard */
+static unsigned char queue[256 << 10]; static size_t queued;
+static void lost(const char *why)
+{
+	static bool said;
+	if (said) return;
+	said = true; fprintf(stderr, "xnu-view: %s\n", why);
+	SDL_Event q = { .type = gone }; SDL_PushEvent(&q);
+}
+static void flush(void)
+{
+	while (queued) {
+		ssize_t r = to_socket ? send(to, queue, queued, MSG_DONTWAIT | MSG_NOSIGNAL) : write(to, queue, queued);
+		if (r < 0 && errno == EINTR) continue;
+		if (r < 0 && errno == EAGAIN) return;
+		if (r <= 0) { queued = 0; lost("cannot write to the agent"); return; }
+		queued -= (size_t)r; memmove(queue, queue + r, queued);
+	}
+}
 static void tell(uint16_t type, uint16_t code, int32_t value)
 {
 	struct view_event e = { type, code, value };
-	if (write(to, &e, sizeof(e)) != sizeof(e)) { SDL_Event q = { .type = gone }; SDL_PushEvent(&q); }
+	if (queued + sizeof(e) > sizeof(queue)) { lost("macOS's side does not read any more"); return; }
+	memcpy(queue + queued, &e, sizeof(e)); queued += sizeof(e);
+	flush();
 }
 static void key(uint16_t code, bool on)
 {
@@ -156,8 +179,9 @@ int main(int argc, char **argv)
 			c = accept(listener, (struct sockaddr *)&a, &n);
 			if (c >= 0 && a.svm_cid != cid) { close(c); c = -1; }	/* not the guest */
 		}
-		close(listener); from = to = c;
+		close(listener); from = to = c; to_socket = true;
 	}
+	if (!to_socket) fcntl(to, F_SETFL, fcntl(to, F_GETFL) | O_NONBLOCK);
 	SDL_SetAppMetadata("macOS", NULL, "xnu-view");
 	SDL_SetHint(SDL_HINT_MOUSE_FOCUS_CLICKTHROUGH, "1");
 	if (!SDL_Init(SDL_INIT_VIDEO)) { fprintf(stderr, "SDL: %s\n", SDL_GetError()); return 1; }
@@ -169,7 +193,7 @@ int main(int argc, char **argv)
 	SDL_SetWindowMinimumSize(win, 640, 480);
 	SDL_SetRenderVSync(ren, 1);
 	SDL_DetachThread(SDL_CreateThread(reader, "reader", NULL));
-	SDL_Texture *tex = NULL; int tw = 0, th = 0, frames = 0; bool grab = true, quit = false;
+	SDL_Texture *tex = NULL; int tw = 0, th = 0, frames = 0; bool grab = false, quit = false;
 	Uint64 resized = SDL_GetTicks(), last = resized; int asked_w = 0, asked_h = 0; float rx = 0, ry = 0;
 	const bool stats = getenv("XNU_VIEW_STATS") != NULL;
 	SDL_FRect at = { 0 };
@@ -183,12 +207,15 @@ int main(int argc, char **argv)
 			case SDL_EVENT_QUIT: quit = true; break;
 			case SDL_EVENT_WINDOW_EXPOSED: draw = true; break;
 			case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED: resized = SDL_GetTicks(); draw = true; break;
-			case SDL_EVENT_WINDOW_FOCUS_LOST: release_all(); break;
-			case SDL_EVENT_WINDOW_FOCUS_GAINED: SDL_SetWindowKeyboardGrab(win, grab); break;
+			case SDL_EVENT_WINDOW_FOCUS_LOST:
+				release_all(); grab = false; SDL_SetWindowKeyboardGrab(win, false); break;
 			case SDL_EVENT_KEY_DOWN: case SDL_EVENT_KEY_UP:
 				if (e.key.repeat) break;	/* macOS repeats them itself */
 				if (e.key.down && e.key.scancode == SDL_SCANCODE_G && (e.key.mod & SDL_KMOD_CTRL) && (e.key.mod & SDL_KMOD_ALT)) {
 					release_all(); grab = !grab; SDL_SetWindowKeyboardGrab(win, grab); break;
+				}
+				if (e.key.down && e.key.scancode == SDL_SCANCODE_Q && (e.key.mod & SDL_KMOD_CTRL) && (e.key.mod & SDL_KMOD_ALT)) {
+					quit = true; break;
 				}
 				if (e.key.down && e.key.scancode == SDL_SCANCODE_F && (e.key.mod & SDL_KMOD_CTRL) && (e.key.mod & SDL_KMOD_ALT)) {
 					release_all(); SDL_SetWindowFullscreen(win, !(SDL_GetWindowFlags(win) & SDL_WINDOW_FULLSCREEN)); break;
@@ -218,6 +245,7 @@ int main(int argc, char **argv)
 				break;
 			}
 		} while (SDL_PollEvent(&e));
+		flush();
 		int pw, ph; SDL_GetWindowSizeInPixels(win, &pw, &ph);
 		pw &= ~1; ph &= ~1;
 		if (!fixed && sw && SDL_GetTicks() - resized > MODE_DELAY && (pw != asked_w || ph != asked_h)) {

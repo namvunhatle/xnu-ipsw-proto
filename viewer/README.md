@@ -8,8 +8,9 @@ viewer/view.sh                 # only the window
 ```
 
 - The display takes the window's size, in pixels. macOS draws at 2x only when there is room (full screen on a 14" MacBook Pro is).
-- While the window has the keyboard, the desktop's shortcuts go to macOS, and Super is Command. **Ctrl+Alt+G** gives them back,
-  **Ctrl+Alt+F** leaves full screen.
+- It opens as an ordinary window, and the desktop keeps its shortcuts. **Ctrl+Alt+G** gives them to macOS (Super is Command) until
+  you press it again or leave the window; **Ctrl+Alt+F** is full screen and back; **Ctrl+Alt+Q** closes the window.
+- If the guest stops reading, the window stays usable, and closes itself once too much input is waiting.
 - No sound, no shared clipboard.
 
 It needs SDL3 and lz4 with their headers, and a C compiler. `xnu-view-agent` runs in the guest as root, reads the display that

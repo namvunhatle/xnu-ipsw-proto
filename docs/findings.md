@@ -79,6 +79,19 @@ That memory was the cause is inferred from this, not seen directly.
 `FB_DUMP` in `/dev/shm` belongs to the guest's user, and systemd-logind deletes such files when that user's last session ends.
 `RemoveIPC=no` in the guest's `logind.conf` stops that.
 
+## Dia dies with a bus error: a surface mapped as device memory (not fixed)
+
+`EXC_ARM_DA_ALIGN` in `_platform_memmove`, called by `-[XcmTexture syncFromIOSurfaceIfNeeded]` for a new `CAMetalLayer`
+drawable. Seen twice, with the same stack. Both times the address was the surface's base + a row's bytes - 32: memmove reads a
+row's last 32 bytes with one load, which is not 16-byte aligned when the width (at 4 bytes a pixel) is not a multiple of 4
+pixels (2634 and 1085 here). Normal memory allows that; device memory faults. So the surface's pages are mapped as device
+memory; the crash report's "not in any region" fits that, as it does not list them. Which cache mode the surface asks for, and
+where it becomes device memory, is not known yet: look at `CACHE_ATTRINDX_*` against Linux's `MAIR` (XNU's 3 is device memory
+in both, Linux's 4 is too), as in xnulinux's patch 0006, which fixed the same for the pages of `XnuDrm`.
+
+In the first run the hosted display then showed no new frame although swaps were still submitted; why is not known. macOS itself
+still answered. `Failed to open swap file 30` is in the log of every boot and means nothing.
+
 ## Formats
 
 - `OS` and the cryptexes in the IPSW are raw APFS containers once decrypted, with no partition table and no UDIF trailer.
