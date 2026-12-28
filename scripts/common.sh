@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # SPDX-License-Identifier: GPL-2.0-only
 # Paths shared by the scripts (sourced). Everything can be set in the environment or in local.env (not in git).
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
