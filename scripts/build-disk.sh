@@ -59,6 +59,12 @@ echo "== the Data template, read from System"
 mkdir -p "$T/tpl" "$T/sys/System/Library/CoreServices"
 cp -a "$MP/System/Library/Templates/Data/." "$T/tpl/"
 cp "$MP/System/Library/CoreServices/SystemVersion.plist" "$T/sys/System/Library/CoreServices/"
+# beside Apple's GPU drivers and only there: sandboxes that let a program use the GPU do not all let it read /Library/GPUBundles
+if [ -n "$GPU" ]; then
+  B=$MP/System/Library/Extensions/XnuCpuMetal.bundle; cp -a "$GPU" "$B"; chown -R 0:0 "$B"
+  # talagentd's sandbox has no GPU, and the plugin ends a process that may not open it: that one must not find the plugin
+  printf '\n;; xnulinux\n(deny file-read-data (subpath "/System/Library/Extensions/XnuCpuMetal.bundle"))\n' >> "$MP/System/Library/Sandbox/Profiles/talagentd.sb"
+fi
 unmnt
 
 echo "== Data"
@@ -68,7 +74,6 @@ ln -s "$MP/Library/User Template" "$T/sys/System/Library/User Template"
 [ -d "$T/sys/System/Library/User Template/English.lproj" ] || die "no user template on Data"
 python3 "$XNULINUX/tools/hosted/gui-user.py" "$MP" "$T/sys/System/Library/User Template"
 python3 "$ROOT/scripts/data_plists.py" "$MP"
-if [ -n "$GPU" ]; then mkdir -p "$MP/Library/GPUBundles"; cp -a "$GPU" "$MP/Library/GPUBundles/XnuCpuMetal.bundle"; chown -R 0:0 "$MP/Library/GPUBundles"; fi
 if [ -n "$APPS" ]; then
   for a in "$APPS"/*.app; do [ -d "$a" ] || continue; cp -a "$a" "$MP/Applications/"; chown -R 0:80 "$MP/Applications/${a##*/}"; done
 fi

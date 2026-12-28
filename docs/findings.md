@@ -99,8 +99,23 @@ fail: they ask for device memory. Whether a program copies from such surfaces wa
 In the run where Dia first died, the hosted display then showed no new frame although swaps were still submitted; why is not
 known. macOS itself still answered. `Failed to open swap file 30` is in the log of every boot and means nothing.
 
-Another crash is left: Dia's `Browser Helper (Aperitif)` ends again and again with `index 0 beyond bounds for empty array` in
-its `libAIInfra`, on a queue named `GPUEnum`. Dia itself goes on.
+## A sandboxed program finds no GPU: where the Metal plugin lies
+
+Dia's AI service (`ai.mojom.AIService`, MLX in `libAIInfra`) ended again and again with `index 0 beyond bounds for empty array`:
+`MTLCopyAllDevices` was empty in it. Its sandbox allows the GPU and reading `/System/Library/Extensions`, where Apple's drivers
+are, but not `/Library/GPUBundles`, where xnulinux puts `XnuCpuMetal.bundle`. The denial is not logged (`no-log`). Metal looks in
+`/System/Library/Extensions` only when `/Library/GPUBundles` has no such bundle, so it must be moved, not copied. On a disk that
+exists, in macOS: `mount -uw /`, `ditto` it there, remove the old one, restart.
+
+Then `talagentd` ended every 10 seconds and the desktop stayed black: its sandbox lets it read the plugin there, but not open the
+GPU, and the plugin aborts the process in that case (`initWithAcceleratorPort:`) where Apple's driver gives no device. A rule at
+the end of `/System/Library/Sandbox/Profiles/talagentd.sb` keeps the plugin from it. Another program with such a sandbox would need
+the same; the right place is the plugin. `build-disk.sh` does both now; that part of it has not been run.
+
+## "Keychain Not Found" when an application is started from the root shell
+
+`sudo -u xnu open -a ...` keeps root's `HOME`, and `open` hands it to the application, which then looks for its keychain in
+`/var/root`. `sudo -H -u xnu` it must be.
 
 ## Formats
 

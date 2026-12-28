@@ -39,7 +39,7 @@ for _ in $(seq 45); do mac 'pgrep -x Dock' | grep -qE '^[0-9]+$' && break; sleep
 mac 'pgrep -x Dock' | grep -qE '^[0-9]+$' || say "macOS shows no desktop yet (a login window?)"
 if [ -n "${1:-}" ]; then
   id=$(mac "id -u $HOSTED_USER" | grep -E '^[0-9]+$' | head -1)
-  app=${1//\'/}; mac "launchctl asuser ${id:-501} sudo -u $HOSTED_USER open -a '$app'" > /dev/null || true
+  app=${1//\'/}; mac "launchctl asuser ${id:-501} sudo -H -u $HOSTED_USER open -a '$app'" > /dev/null || true
 fi
 if pgrep -u "$UID" -f "^$WORK/viewer/xnu-view " > /dev/null; then
   command -v hyprctl > /dev/null && hyprctl dispatch focuswindow class:xnu-view > /dev/null || true

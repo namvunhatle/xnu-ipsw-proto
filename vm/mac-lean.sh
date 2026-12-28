@@ -11,8 +11,8 @@ u=${HOSTED_USER:-xnu}
   echo "uid=\$(id -u $u)"
   sed -n "s|^system \(.*\)|launchctl $verb system/\1|p; s|^user \(.*\)|launchctl $verb gui/\$uid/\1; launchctl $verb user/\$uid/\1|p" "$ROOT/vm/mac-lean.txt"
   echo "mdutil -a -i $index"
-  echo "sudo -u $u defaults write com.apple.loginwindow TALLogoutSavesState -bool $saves"
-  echo "launchctl asuser \$uid sudo -u $u defaults write com.apple.dock autohide -bool $hide"
+  echo "sudo -H -u $u defaults write com.apple.loginwindow TALLogoutSavesState -bool $saves"
+  echo "launchctl asuser \$uid sudo -H -u $u defaults write com.apple.dock autohide -bool $hide"
   [ "$1" = off ] || echo "rm -f /Users/$u/Library/Preferences/ByHost/com.apple.loginwindow.*.plist"
   echo "sync; echo lean-$1-done"
 } | gzip -9 | base64 -w 700 | {	# the console takes short lines
