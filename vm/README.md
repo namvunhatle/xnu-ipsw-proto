@@ -42,6 +42,10 @@ kernel (tested: `7.0.0-56-generic`) under QEMU/KVM; the 6.8 kernel of the plain 
    RAM_MB=7900
    ```
 
+For the GPU, start the guest with `GUEST_GPU=yes vm/run-guest.sh` and set `GPU=auto`. The host needs QEMU's
+`virtio-gpu-gl` and `egl-headless` modules, virglrenderer built with Venus (tested: 1.3.0) and a Vulkan driver.
+`vm/mac-sh.sh 'system_profiler SPDisplaysDataType'` and the log say which device Metal uses.
+
 From the host, `vm/ssh.sh` runs a command in the guest, `vm/mac-sh.sh` one in macOS, `vm/mac-log.sh` shows the hosted
 kernel's log and `vm/mac-screenshot.sh` takes a picture of its display.
 

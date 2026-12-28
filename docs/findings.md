@@ -55,6 +55,16 @@ disk's first boot, so not all of the difference is from these changes).
 The hosted system gets its address from `dnsmasq` in the guest. Without the `dnsmasq-base` package it has only a
 link-local address, and Dia started but opened no window. With it, both work.
 
+## The GPU works, with 16 KiB pages under 4 KiB ones
+
+QEMU's `virtio-gpu-gl-pci` with `blob=true,venus=true,hostmem=8G` and `egl-headless` gives the guest a Venus node, and
+xnulinux's `xnudrmd` serves that to macOS. Its release's `XnuCpuMetal.bundle` has the Venus driver as well as the CPU one. The
+host's 16 KiB pages need every mapped blob to be a multiple of 16 KiB: xnulinux's driver is patched for that. Stock Mesa in the
+guest is not: it fails (`error 0x1200` in QEMU's log), and one odd-sized blob makes later ones of other clients fail too. So
+do not run Vulkan programs with the guest's own Mesa beside macOS.
+
+QEMU 11.1.3 crashes in `egl_cleanup` when it ends with `egl-headless`, after the guest is off. No damage seen.
+
 ## Formats
 
 - `OS` and the cryptexes in the IPSW are raw APFS containers once decrypted, with no partition table and no UDIF trailer.

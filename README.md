@@ -16,9 +16,10 @@ A proof of concept, tested on one machine (MacBook Pro, M1 Pro, Arch Linux ARM) 
 | | |
 |---|---|
 | Works | Boots to the desktop and logs in by itself; Finder, Calculator, TextEdit and Dia (a third-party Chromium browser) open windows; network (DHCP, DNS, HTTPS) |
-| Slow | Rendering is on the CPU. After a boot, macOS's background work keeps its CPUs busy for minutes |
+| GPU | Metal on the host's GPU through virtio-gpu Venus (`GUEST_GPU=yes`, [vm/README.md](vm/README.md)): the desktop draws right; games and heavy Metal use not tried |
+| Slow | After a boot, macOS's background work keeps its CPUs busy for minutes |
 | Seen to fail | With a 6.8 guest kernel the guest's clock jumped and everything in it stopped ([findings](docs/findings.md)); use the 7.0 HWE kernel |
-| Not tested | Runs of more than a few minutes on the 7.0 kernel, sound, USB, GPU acceleration, other macOS releases |
+| Not tested | Runs of more than a few minutes on the 7.0 kernel, sound, USB, other macOS releases |
 
 The disk in the screenshot was put together step by step with the commands that `build-disk.sh` now runs. The script itself
 has been run without the dyld shared cache (`LEAVE_OUT_BIG=1`) and its result checked; a disk it made in full has not been
@@ -26,16 +27,20 @@ booted yet.
 
 ### Speed
 
-`scripts/bench.pl` on an M1 Pro, six hosted CPUs, performance cores. macOS was still busy after its boot (load above 20) and
-has a different build of perl, so these are rough lower bounds, not a clean comparison:
+`scripts/bench.pl` on an M1 Pro, six hosted CPUs bound to performance cores, GPU on. Single runs, with macOS still busy after
+its boot and a different build of perl, so the comparison is rough:
 
-| | Host | Guest | Hosted macOS |
-|---|---|---|---|
-| Integer loop, M iterations/s | 21.3 | 22.5 | 17 |
-| Memory copy, GB/s | 19.8 | 21.3 | 20-25 |
-| `stat`, k/s | 3055 | 2739 | 470-550 |
-| fork + wait, /s | 2220 | 461 | 430-660 |
-| Pipe round trip, us | 2.9 | 2.6 | 5.5-6.9 |
+| | Host | Hosted macOS |
+|---|---|---|
+| Integer loop, one process, M iterations/s | 20-21 | 17-18 |
+| The same, six processes | 86 | 88-95 |
+| Memory copy, GB/s | 20-23 | 28 |
+| `stat`, k/s | 3000 | 590-630 |
+| fork + wait, /s | 2200 | 750-830 |
+| Pipe round trip, us | 2.9 | 4.4-4.8 |
+
+Computation runs at about the host's speed; system calls, process creation and wakeups cost more. How long the display waits
+for a frame's pixels fell from about 20 ms (CPU rendering) to 6-8 ms (GPU), over few frames each.
 
 SIP and code-signing checks are relaxed by xnulinux's boot arguments, and the hosted system logs in automatically with a
 well-known password (`xnu` / `xnulinux`). Do not put anything private in it.
