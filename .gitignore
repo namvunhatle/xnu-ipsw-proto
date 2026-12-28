@@ -1,0 +1,15 @@
+# Downloads, disk images and everything of Apple's stays out of the repository
+/work/
+/local.env
+*.img
+*.dmg
+*.aea
+*.ipsw
+*.img4
+*.im4p
+*.qcow2
+*.bin
+*.raw
+*.pem
+id_ed25519*
+__pycache__/
