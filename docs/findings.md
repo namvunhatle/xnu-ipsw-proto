@@ -79,18 +79,28 @@ That memory was the cause is inferred from this, not seen directly.
 `FB_DUMP` in `/dev/shm` belongs to the guest's user, and systemd-logind deletes such files when that user's last session ends.
 `RemoveIPC=no` in the guest's `logind.conf` stops that.
 
-## Dia dies with a bus error: a surface mapped as device memory (not fixed)
+## Dia dies with a bus error: real-time memory is device memory
 
 `EXC_ARM_DA_ALIGN` in `_platform_memmove`, called by `-[XcmTexture syncFromIOSurfaceIfNeeded]` for a new `CAMetalLayer`
-drawable. Seen twice, with the same stack. Both times the address was the surface's base + a row's bytes - 32: memmove reads a
-row's last 32 bytes with one load, which is not 16-byte aligned when the width (at 4 bytes a pixel) is not a multiple of 4
-pixels (2634 and 1085 here). Normal memory allows that; device memory faults. So the surface's pages are mapped as device
-memory; the crash report's "not in any region" fits that, as it does not list them. Which cache mode the surface asks for, and
-where it becomes device memory, is not known yet: look at `CACHE_ATTRINDX_*` against Linux's `MAIR` (XNU's 3 is device memory
-in both, Linux's 4 is too), as in xnulinux's patch 0006, which fixed the same for the pages of `XnuDrm`.
+drawable. The address was always the surface's base + a row's bytes - 32: memmove reads a row's last 32 bytes with one load,
+which is not 16-byte aligned when the width (at 4 bytes a pixel) is not a multiple of 4 pixels (2634 and 1085 here). Normal
+memory allows that; device memory faults.
 
-In the first run the hosted display then showed no new frame although swaps were still submitted; why is not known. macOS itself
-still answered. `Failed to open swap file 30` is in the log of every boot and means nothing.
+Surfaces with the cache mode `kIOMapRealTimeCache` are `VM_WIMG_RT` in XNU, whose `wimg_to_pte` gives that memory attribute
+index 7. XNU runs with Linux's `MAIR_EL1` here, which has nothing (0: Device-nGnRnE) at 7. Write-combined memory gets index 1,
+normal memory in Linux too. Apple's kernel for virtual machines has the two the same (`CACHE_ATTRINDX_RT` in `proc_reg.h`),
+xnulinux's is not built that way. `scripts/patch-kc.py` changes that one branch in the linked kernel collection; the right
+place is a patch in xnulinux (not reported there yet).
+
+`tests/surface-align-run.sh` shows it: before, a surface of mode 1792 and a default (`framebufferOnly`) Metal layer 1085 pixels
+wide ended with a bus error (138), 1088 pixels were fine; now all of them work. Modes 256 (inhibit) and 1536 (posted) still
+fail: they ask for device memory. Whether a program copies from such surfaces was not looked into.
+
+In the run where Dia first died, the hosted display then showed no new frame although swaps were still submitted; why is not
+known. macOS itself still answered. `Failed to open swap file 30` is in the log of every boot and means nothing.
+
+Another crash is left: Dia's `Browser Helper (Aperitif)` ends again and again with `index 0 beyond bounds for empty array` in
+its `libAIInfra`, on a queue named `GPUEnum`. Dia itself goes on.
 
 ## Formats
 

@@ -29,7 +29,8 @@ kernel (tested: `7.0.0-56-generic`) under QEMU/KVM; the 6.8 kernel of the plain 
    After `vm/run-guest.sh` again: a checkout of xnulinux in the guest's `~/xnulinux`, and its
    `LINUX_MEM=3G CARVE_BASE=0x100000000 scripts/vm-install-fki-service.sh`. Run that once more whenever the guest's kernel changes, and reboot the guest.
 4. The kernel collection: `scripts/apple-kc/link.sh KIT` of xnulinux, with `KIT` the unpacked `apple-kc-kit.tar.gz` of its release for
-   this macOS, makes `KIT/kc-apple.bin`. Copy that to the guest as `/lib/firmware/xnu/kc-apple.bin`, `work/disk/trustcache.bin` as
+   this macOS, makes `KIT/kc-apple.bin`. `scripts/patch-kc.py KIT/kc-apple.bin OUT` corrects how it maps the
+   memory of Metal's drawables ([findings](../docs/findings.md)). Copy `OUT` to the guest as `/lib/firmware/xnu/kc-apple.bin`, `work/disk/trustcache.bin` as
    `/lib/firmware/xnu/trustcache-mac.bin`, and `work/disk/mac.conf` as `/var/tmp/mac.conf`.
 5. `/etc/xnulinux.conf` in the guest, then `scripts/install-service.sh` and
    `sudo systemctl start xnulinux`. `vm/mac-log.sh` shows it boot:
