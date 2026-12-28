@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: GPL-2.0-only
+name: Bug or hardware report
+description: Something fails, or a result from another Mac or macOS release
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: system
+    attributes:
+      label: System
+      value: |
+        - Mac:
+        - Distribution and host kernel:
+        - Guest kernel:
+        - macOS release:
+        - xnulinux commit:
+        - Commit of this repository:
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: From `vm/mac-log.sh` or `work/vm/console.log`. Remove what is private. No files of Apple's.
+      render: text

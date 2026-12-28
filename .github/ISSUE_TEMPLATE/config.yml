@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: GPL-2.0-only
+blank_issues_enabled: true
+contact_links:
+  - name: The hosted kernel, its drivers or the Metal plugin
+    url: https://github.com/AFK-surf/xnulinux/issues
+    about: These are part of xnulinux

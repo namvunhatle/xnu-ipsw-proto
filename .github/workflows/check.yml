@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: GPL-2.0-only
+name: check
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    container: debian:trixie  # SDL3 is not in Ubuntu 24.04
+    steps:
+      - run: apt-get update -q && apt-get install -y -q --no-install-recommends ca-certificates git gcc libc6-dev linux-libc-dev python3 pkg-config shellcheck libsdl3-dev liblz4-dev
+      - uses: actions/checkout@v4
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - run: tests/check.sh
