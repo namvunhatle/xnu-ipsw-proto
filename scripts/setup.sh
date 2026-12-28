@@ -1,6 +1,6 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-2.0-only
-# Fetch and build the tools the other scripts use, into work/deps. Needs git, cargo, cc, python3 and libfuse3.
+# Fetch and build the tools the other scripts use, into work/deps. Needs git, cargo (Rust 1.90+), cc and python3 with venv.
 set -euo pipefail
 . "$(dirname "$0")/common.sh"
 AURORA_REV=551a2ddf4f6c8ada4fa4bf96f4332839b4480e57

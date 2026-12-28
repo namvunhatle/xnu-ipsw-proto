@@ -1,5 +1,7 @@
 This repository has files under three licenses. The SPDX-License-Identifier line of a file decides; the full texts are in
-LICENSES/.
+LICENSES/. Files without such a line (documentation, templates) are GPL-2.0-only.
+
+Copyright (c) 2026 namvunhatle, except where a file or the list below says otherwise.
 
 GPL-2.0-only          everything not listed below, documentation included
 AGPL-3.0-or-later     scripts/apfs_fixed.py and scripts/copy_tree.py, which are built on dissect.apfs
@@ -8,7 +10,7 @@ MIT                   third_party/libzbitmap/ (Copyright (c) 2022 Corellium LLC;
                       scripts/zbm_helper.c
 
 scripts/data_plists.py and scripts/build-disk.sh are adapted from xnulinux's scripts/mk-macvm-disk.sh (GPL-2.0-only,
-the xnulinux authors, https://github.com/AFK-surf/xnulinux).
+Copyright (c) 2026 Heyang Zhou and contributors, https://github.com/AFK-surf/xnulinux).
 
 The GPL-2.0-only and AGPL-3.0-or-later parts are separate programs: build-disk.sh runs copy_tree.py as a process of its own.
 Do not import one side's modules from the other.

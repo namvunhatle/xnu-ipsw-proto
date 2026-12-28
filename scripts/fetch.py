@@ -54,8 +54,19 @@ def main():
     xnulinux, out, want = sys.argv[1], sys.argv[2], sys.argv[3:] or list(PARTS)
     sys.path.insert(0, xnulinux + "/scripts/apple-kc")
     from im4p import Remote
+    ipsw = shutil.which(os.environ.get("IPSW", "ipsw"))
+    if not ipsw:
+        sys.exit("no `ipsw` (github.com/blacktop/ipsw): put it on the path or export IPSW=")
     url = json.load(open(xnulinux + "/scripts/apple-kc/macos.json"))["ipsw"]
-    os.makedirs(out, exist_ok=True)
+    kept = out + "/.download"                            # finished downloads, until their part is made
+    os.makedirs(kept, exist_ok=True)
+    if not os.path.exists(out + "/ipsw.url"):
+        if any(os.path.exists(f"{out}/{n}") for n in ("os.img", "cryptex-os.img", "cryptex-app.img", "trustcache.bin")):
+            sys.exit(f"{out}: has parts of an unknown IPSW (no ipsw.url)")
+        with open(out + "/ipsw.url", "w") as h:
+            h.write(url + "\n")
+    if open(out + "/ipsw.url").read().strip() != url:    # parts of two releases must not mix
+        sys.exit(f"{out}: is of another IPSW (ipsw.url); use a new directory")
     z = zipfile.ZipFile(Remote(url))
     ident = next(i for i in plistlib.loads(z.read("BuildManifest.plist"))["BuildIdentities"]
                  if i["Info"]["DeviceClass"] == "vma2macosap" and "Erase" in i["Info"]["RestoreBehavior"])
@@ -66,8 +77,10 @@ def main():
             print(f"{dst}: there already")
             continue
         with tempfile.TemporaryDirectory(dir=out) as t:
-            f = f"{t}/{os.path.basename(member)}"
-            download(Remote, url, z, member, f)
+            f = f"{kept}/{os.path.basename(member)}"
+            if not os.path.exists(f):
+                download(Remote, url, z, member, t + "/part")
+                os.rename(t + "/part", f)
             if part == "trustcache":                     # xnulinux's extractor wants it where a Preboot volume has it
                 p = f"{t}/p/x/boot/x/usr/standalone/firmware/FUD"
                 os.makedirs(p)
@@ -75,14 +88,15 @@ def main():
                 f = f"{t}/trustcache.bin"
                 subprocess.run([sys.executable, xnulinux + "/scripts/extract-trustcache.py", f, t + "/p"], check=True)
             elif f.endswith(".aea"):
-                subprocess.run([os.environ.get("IPSW", "ipsw"), "fw", "aea", "-o", t + "/d", f], check=True)
-                os.unlink(f)
-                f = f"{t}/d/{os.path.basename(f)[:-4]}"
+                subprocess.run([ipsw, "fw", "aea", "-o", t, f], check=True)
+                f = f"{t}/{os.path.basename(f)[:-4]}"
             if part != "trustcache":
                 with open(f, "rb") as h:
                     if h.read(36)[32:] != b"NXSB":
                         sys.exit(f"{member}: not a raw APFS container")
             os.rename(f, dst)
+            if os.path.exists(f"{kept}/{os.path.basename(member)}"):
+                os.unlink(f"{kept}/{os.path.basename(member)}")
         print(f"{dst}: {os.path.getsize(dst)} bytes")
 
 

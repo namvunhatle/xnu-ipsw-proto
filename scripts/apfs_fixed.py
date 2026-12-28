@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# _read is a changed version of dissect.apfs 1.1's FileStream._read (Fox-IT, part of NCC Group; AGPL-3.0-or-later).
+# _read is a changed version of dissect.apfs 1.1's FileStream._read (Fox-IT, part of NCC Group; AGPL-3.0-or-later;
+# https://github.com/fox-it/dissect.apfs), modified 2026-12.
 """dissect.apfs with FileStream._read fixed, and LZBITMAP through zbm_helper ($ZBM_HELPER).
 
 Upstream advances by min(extent_length, length) even when a read starts inside an extent and runs past its end: the

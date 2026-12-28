@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only
-"""What the hosted system needs on its Data volume: adapted from xnulinux's scripts/mk-macvm-disk.sh.
+"""What the hosted system needs on its Data volume: adapted from xnulinux's scripts/mk-macvm-disk.sh, 2026-12.
 Usage: data_plists.py <Data mountpoint>"""
 import os
 import plistlib

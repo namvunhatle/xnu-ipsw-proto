@@ -2,16 +2,17 @@
 # SPDX-License-Identifier: GPL-2.0-only
 # Assemble the hosted system's disk from what fetch.py downloaded, without root and without a Mac:
 #   scripts/build-disk.sh [OUT_DIR]       (default work/disk: mac.img, mac.conf, trustcache.bin)
-# The layout is the one Apple's installer makes: p1 iBootSystemContainer (iSCPreboot, xART, Hardware, Recovery), p2 the
+# Adapted from xnulinux's scripts/mk-macvm-disk.sh, 2026-12. The layout is the first two partitions of the one Apple's installer makes: p1 iBootSystemContainer (iSCPreboot, xART, Hardware, Recovery), p2 the
 # main container (System, Data, Preboot, VM, Update). Data is filled from the system's own /System/Library/Templates/Data.
 #   SIZE_GB=32   the main container       APPS=dir   its *.app go to /Applications      GPU=XnuCpuMetal.bundle (xnulinux's)
 #   LEAVE_OUT_BIG=1   for tests: without the dyld shared cache and the cryptex image; such a disk does not boot
 set -euo pipefail
+umask 022	# directories made here are the hosted system's
 . "$(dirname "$0")/common.sh"
 if [ -z "${IN_NS:-}" ]; then	# a user namespace with all of the user's subordinate ids, so that files keep their owners
   IN_NS=1 exec unshare --user --map-root-user --map-auto --mount "$0" "$@"
 fi
-IN=${IN:-$WORK/ipsw}; OUT=${1:-$WORK/disk}; SIZE_GB=${SIZE_GB:-32}; APPS=${APPS:-}; GPU=${GPU:-}
+IN=${IN:-$WORK/ipsw}; OUT=$(realpath -m -- "${1:-$WORK/disk}"); SIZE_GB=${SIZE_GB:-32}; APPS=${APPS:-}; GPU=${GPU:-}
 for f in os.img cryptex-os.img cryptex-app.img trustcache.bin; do [ -r "$IN/$f" ] || die "no $IN/$f (scripts/fetch.py)"; done
 [ -d "$XNULINUX/tools/hosted" ] || die "XNULINUX=$XNULINUX: not a checkout of xnulinux"
 [ -z "$GPU" ] || [ -d "$GPU" ] || die "GPU=$GPU: no such bundle"
@@ -23,7 +24,7 @@ mkdir "$MP"
 MOUNT_PID=
 finish() {
   if [ -n "$MOUNT_PID" ]; then umount "$MP" || true; wait "$MOUNT_PID" || true; fi
-  rm -f "$T"/*.img "$T/mac.conf" "$T/trustcache.bin"; rm -rf "$T/tpl" "$T/sys"
+  rm -f "$T"/*.img "$T/mac.conf" "$T/trustcache.bin" "$T/verify.log"; rm -rf "$T/tpl" "$T/sys"
   rmdir "$MP" "$T" || true
 }
 trap finish EXIT
@@ -64,6 +65,7 @@ echo "== Data"
 mnt 1
 cp -a "$T/tpl/." "$MP/"
 ln -s "$MP/Library/User Template" "$T/sys/System/Library/User Template"
+[ -d "$T/sys/System/Library/User Template/English.lproj" ] || die "no user template on Data"
 python3 "$XNULINUX/tools/hosted/gui-user.py" "$MP" "$T/sys/System/Library/User Template"
 python3 "$ROOT/scripts/data_plists.py" "$MP"
 if [ -n "$GPU" ]; then mkdir -p "$MP/Library/GPUBundles"; cp -a "$GPU" "$MP/Library/GPUBundles/XnuCpuMetal.bundle"; chown -R 0:0 "$MP/Library/GPUBundles"; fi
@@ -86,6 +88,8 @@ echo "== check"
 mnt 2
 tree verify ${skip[@]+"${skip[@]}"} "$IN/cryptex-os.img" "$MP/Cryptexes/OS"
 tree verify "$IN/cryptex-app.img" "$MP/Cryptexes/App"
+[ -n "${LEAVE_OUT_BIG:-}" ] || cmp "$IN/cryptex-os.img" "$MP/$G/cryptex1/current/os.dmg"
+cmp "$IN/cryptex-app.img" "$MP/$G/cryptex1/current/app.dmg"
 unmnt
 "$APFUSE" verify "$MAIN" > "$T/verify.log" || { cat "$T/verify.log" >&2; die "the main container does not verify"; }
 rm "$T/verify.log"

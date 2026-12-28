@@ -19,7 +19,7 @@ offset += min(extent_length, length)    # should be the number of bytes this ext
 ```
 
 The rest is skipped without an error. An uncompressed file just comes out wrong: one of 9,353 files here had. The corrected
-function is in `scripts/apfs_fixed.py`, and `build-disk.sh` reads back every cryptex file it wrote. Not reported upstream yet.
+function is in `scripts/apfs_fixed.py`, and `build-disk.sh` reads back the cryptex files it copied to Preboot. Not reported upstream yet.
 
 ## `apfs_boot_util` aborts: the iBootSystemContainer
 
@@ -33,6 +33,27 @@ Data is not in the IPSW as an image, but the installer's skeleton for it is on t
 `/System/Library/Templates/Data`: some 19,500 entries, with the system's users and groups (`dslocal`), `/etc` and the user
 template. Copy it with owners and modes before making a user; a user made in an empty directory tree leaves the system without
 `_windowserver` and the rest.
+
+## The guest stops after a while: its clock wraps
+
+After 16 minutes ssh timed out and no timer fired, while the serial console still answered. The date was in the year 2122:
+uptime had grown by 2^56 ticks of the 24 MHz counter. The arm64 counter is read as 56 bits, so a reading slightly *older*
+than the last one becomes a step of nearly 2^56. Linux 6.8 on arm64 does not check for that; since commit `c163e40af9b2`
+("timekeeping: Always check for negative motion") it does. Ubuntu's HWE kernel (7.0) has it, and is what xnulinux's CI builds
+for. Where the older reading comes from is not known: a test of the counters across the host's cores found none in 150
+million reads. The 7.0 kernel has not run long enough here to show that this was all of it.
+
+## Slow: efficiency cores and too few CPUs
+
+An M1 Pro's efficiency cores did 8.9 M iterations/s of a loop that its performance cores do at 21.8 M. Unbound virtual CPUs
+move between them. `run-guest.sh` now binds one to each performance core. With that, six hosted CPUs instead of two, and the
+new kernel, the Dock was up about 20 s after the start; before, the first boot took minutes to become usable (it was also the
+disk's first boot, so not all of the difference is from these changes).
+
+## No network, and browsers without a window
+
+The hosted system gets its address from `dnsmasq` in the guest. Without the `dnsmasq-base` package it has only a
+link-local address, and Dia started but opened no window. With it, both work.
 
 ## Formats
 

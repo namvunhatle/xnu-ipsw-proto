@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+// Copyright (c) 2026 namvunhatle
 /* Persistent LZBITMAP decompress helper.
  * Protocol (stdin/stdout, binary): repeated frames:
  *   request:  uint32le chunk_len, chunk bytes (one decmpfs chunk = one ZBM stream)

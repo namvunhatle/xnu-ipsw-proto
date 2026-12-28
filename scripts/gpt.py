@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only
-"""GPT disk as Apple's installer lays it out: p1 iBootSystemContainer, p2 the main APFS container.
+"""GPT disk with the first two partitions of what Apple's installer makes: p1 iBootSystemContainer, p2 the main APFS container.
 
 gpt.py ISC.img MAIN.img OUT.img     (copies are reflinks where the filesystem can)
 """
